@@ -1,0 +1,383 @@
+8_script_multi_linguas.sql
+100%
+-- ==========================================
+-- 0. REMOÇÃO DE TABELAS EXISTENTES (CASO NECESSÁRIO)
+-- ==========================================
+DROP TABLE IF EXISTS reporte_falha_traducao CASCADE;
+DROP TABLE IF EXISTS recomendacao_vocabulario CASCADE;
+DROP TABLE IF EXISTS progresso_aprendizado CASCADE;
+DROP TABLE IF EXISTS avaliacao_nivel CASCADE;
+DROP TABLE IF EXISTS mensagem_chat CASCADE;
+DROP TABLE IF EXISTS sala_chat CASCADE;
+DROP TABLE IF EXISTS perfil_estudante CASCADE;
+DROP TABLE IF EXISTS assinatura_vip CASCADE;
+DROP TABLE IF EXISTS usuario CASCADE;
+DROP TABLE IF EXISTS turma CASCADE;
+DROP TABLE IF EXISTS escola CASCADE;
+
+-- Remoção dos ENUMs caso já existam
+DROP TYPE IF EXISTS estilo_vocabulario_enum;
+DROP TYPE IF EXISTS status_assinatura_enum;
+DROP TYPE IF EXISTS tipo_plano_enum;
+DROP TYPE IF EXISTS tipo_perfil_user;
+DROP TYPE IF EXISTS faixa_etaria_enum;
+
+-- ==========================================
+-- CRIAÇÃO DOS TIPOS ENUM
+-- ==========================================
+CREATE TYPE faixa_etaria_enum AS ENUM ('INFANTIL', 'ADOLESCENTE', 'ADULTO');
+CREATE TYPE tipo_perfil_user AS ENUM ('ESTUDANTE', 'PROFESSOR', 'ADMIN');
+CREATE TYPE tipo_plano_enum AS ENUM ('MENSAL', 'SEMESTRAL', 'ANUAL', 'ESCOLAR');
+CREATE TYPE status_assinatura_enum AS ENUM ('ATIVA', 'EXPIRADA', 'CANCELADA', 'PENDENTE');
+CREATE TYPE estilo_vocabulario_enum AS ENUM ('FORMAL', 'INFORMAL', 'ACADEMICO', 'VIAGEM', 'NEGOCIOS');
+
+-- ==========================================
+-- 1. TABELA: escola
+-- ==========================================
+CREATE TABLE escola (
+    id_escola SERIAL PRIMARY KEY,
+    nome_instituicao VARCHAR(150) NOT NULL,
+    cnpj VARCHAR(18),
+    email_contato VARCHAR(100) NOT NULL,
+    data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_escola_cnpj UNIQUE (cnpj)
+);
+
+-- ==========================================
+-- 2. TABELA: turma
+-- ==========================================
+CREATE TABLE turma (
+    id_turma SERIAL PRIMARY KEY,
+    fk_escola INT NOT NULL,
+    nome_turma VARCHAR(100) NOT NULL,
+    ano_letivo INT NOT NULL,
+
+    CONSTRAINT fk_turma_escola FOREIGN KEY (fk_escola) REFERENCES escola(id_escola) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- 3. TABELA: usuario
+-- ==========================================
+CREATE TABLE usuario (
+    id_usuario SERIAL PRIMARY KEY,
+    nome VARCHAR(100) NOT NULL,
+    email VARCHAR(100) NOT NULL,
+    senha_hash VARCHAR(255) NOT NULL,
+    data_nascimento DATE NOT NULL,
+    faixa_etaria faixa_etaria_enum NOT NULL,
+    tipo_perfil tipo_perfil_user NOT NULL,
+    fk_turma INT,
+    data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_usuario_email UNIQUE (email),
+    CONSTRAINT fk_usuario_turma FOREIGN KEY (fk_turma) REFERENCES turma(id_turma) ON DELETE SET NULL
+);
+
+-- ==========================================
+-- 4. TABELA: assinatura_vip
+-- ==========================================
+CREATE TABLE assinatura_vip (
+    id_assinatura_vip SERIAL PRIMARY KEY,
+    fk_usuario INT NOT NULL,
+    tipo_plano tipo_plano_enum NOT NULL,
+    status status_assinatura_enum NOT NULL,
+    cota_semanal_traducoes INT,
+    traducoes_usadas_semana INT,
+    data_inicio TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    data_expiracao TIMESTAMP,
+
+    CONSTRAINT fk_assinatura_vip_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- 5. TABELA: perfil_estudante
+-- ==========================================
+CREATE TABLE perfil_estudante (
+    id_perfil_estudante SERIAL PRIMARY KEY,
+    fk_usuario INT NOT NULL,
+    idioma_nativo VARCHAR(10) NOT NULL,
+    idioma_estudo VARCHAR(10) NOT NULL,
+    estilo_vocabulario estilo_vocabulario_enum,
+    modulos_concluidos_acumulados INT,
+    nivel_fluencia_atual VARCHAR(20),
+
+    CONSTRAINT uq_perfil_estudante_usuario UNIQUE (fk_usuario),
+    CONSTRAINT fk_perfil_estudante_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- 6. TABELA: sala_chat
+-- ==========================================
+CREATE TABLE sala_chat (
+    id_sala_chat SERIAL PRIMARY KEY,
+    fk_usuario_1 INT NOT NULL,
+    fk_usuario_2 INT NOT NULL,
+    autorizado_por_responsavel BOOLEAN DEFAULT FALSE,
+    data_criacao TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_sala_chat_usuario_1 FOREIGN KEY (fk_usuario_1) REFERENCES usuario(id_usuario) ON DELETE CASCADE,
+    CONSTRAINT fk_sala_chat_usuario_2 FOREIGN KEY (fk_usuario_2) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- 7. TABELA: mensagem_chat
+-- ==========================================
+CREATE TABLE mensagem_chat (
+    id_mensagem_chat SERIAL PRIMARY KEY,
+    fk_sala_chat INT NOT NULL,
+    fk_usuario INT NOT NULL,
+    texto_original TEXT NOT NULL,
+    texto_traduzido TEXT,
+    idioma_origem VARCHAR(10) NOT NULL,
+    idioma_destino VARCHAR(10) NOT NULL,
+    contem_conteudo_inapropriado BOOLEAN DEFAULT FALSE,
+    data_envio TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_mensagem_chat_sala_chat FOREIGN KEY (fk_sala_chat) REFERENCES sala_chat(id_sala_chat) ON DELETE CASCADE,
+    CONSTRAINT fk_mensagem_chat_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- 8. TABELA: avaliacao_nivel
+-- ==========================================
+CREATE TABLE avaliacao_nivel (
+    id_avaliacao_nivel SERIAL PRIMARY KEY,
+    fk_usuario INT NOT NULL,
+    pontuacao_obtida DECIMAL(5,2) NOT NULL,
+    nivel_resultante VARCHAR(20) NOT NULL,
+    eh_reavaliacao_obrigatoria BOOLEAN DEFAULT FALSE,
+    data_realizacao TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_avaliacao_nivel_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- 9. TABELA: progresso_aprendizado
+-- ==========================================
+CREATE TABLE progresso_aprendizado (
+    id_progresso_aprendizado SERIAL PRIMARY KEY,
+    fk_usuario INT NOT NULL,
+    modulo_id INT NOT NULL,
+    minutos_praticados INT NOT NULL,
+    licoes_concluidas INT NOT NULL,
+    data_registro DATE NOT NULL,
+
+    CONSTRAINT fk_progresso_aprendizado_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- 10. TABELA: recomendacao_vocabulario
+-- ==========================================
+CREATE TABLE recomendacao_vocabulario (
+    id_recomendacao_vocabulario SERIAL PRIMARY KEY,
+    fk_usuario INT NOT NULL,
+    palavra_expressao VARCHAR(100) NOT NULL,
+    traducao VARCHAR(100) NOT NULL,
+    frequencia_uso INT,
+    sugerida_por_nlp BOOLEAN DEFAULT FALSE,
+    data_ultima_ocorrencia TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_recomendacao_vocabulario_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+);
+
+-- ==========================================
+-- 11. TABELA: reporte_falha_traducao
+-- ==========================================
+CREATE TABLE reporte_falha_traducao (
+    id_reporte_falha_traducao SERIAL PRIMARY KEY,
+    fk_usuario INT NOT NULL,
+    texto_original TEXT NOT NULL,
+    traducao_incorreta TEXT NOT NULL,
+    correcao_sugerida TEXT,
+    data_reporte TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_reporte_falha_traducao_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+);
+
+
+-- ==========================================
+-- SCRIPT DE INSERÇÃO DIDÁTICA (DADOS REALISTAS)
+-- ==========================================
+
+-- 1. ESCOLA
+INSERT INTO escola (nome_instituicao, cnpj, email_contato) VALUES
+('Colégio Bilíngue Horizonte', '11.222.333/0001-01', 'contato@colegiohorizonte.edu.br'),
+('Instituto de Idiomas Global', '22.333.444/0001-02', 'secretaria@globalidiomas.com.br'),
+('Escola Internacional São Paulo', '33.444.555/0001-03', 'admin@eisp.edu.br'),
+('Centro Educacional Nova Era', '44.555.666/0001-04', 'contato@novaera.edu.br'),
+('Academia Poliglota Curitiba', '55.666.777/0001-05', 'atendimento@poliglotacwb.com.br'),
+('Colégio Santa Clara', '66.777.888/0001-06', 'coordenacao@santaclara.edu.br'),
+('Escola Técnica Futuro', '77.888.999/0001-07', 'idiomas@etfuturo.edu.br'),
+('Instituto Cultural Atlântico', '88.999.000/0001-08', 'contato@icatlantico.org.br'),
+('Colégio Dom Bosco Sul', '99.000.111/0001-09', 'secretaria@domboscosul.edu.br'),
+('Liceu Franco-Brasileiro', '10.123.456/0001-10', 'contato@liceufb.edu.br');
+
+-- 2. TURMA
+INSERT INTO turma (fk_escola, nome_turma, ano_letivo) VALUES
+(1, 'Inglês Intermediário A', 2026),
+(1, 'Espanhol Básico B', 2026),
+(2, 'Conversação Avançada English', 2026),
+(3, '9º Ano Bilíngue - Turma A', 2026),
+(4, 'Francês Iniciante Noturno', 2026),
+(5, 'Inglês para Negócios', 2026),
+(6, 'Alemão Básico I', 2026),
+(7, 'Inglês Técnico TI', 2026),
+(8, 'Italiano Cultural', 2026),
+(10, 'Francês Avançado C1', 2026);
+
+-- 3. USUARIO
+INSERT INTO usuario (nome, email, senha_hash, data_nascimento, faixa_etaria, tipo_perfil, fk_turma) VALUES
+('Ana Souza', 'ana.admin@multilinguas.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '1988-04-12', 'ADULTO', 'ADMIN', NULL),
+('Prof. Carlos Silva', 'carlos.prof@escola.com', '$2y$10$8kR5vN2m1L0p9Q3w5e6r7u8i9o0p1a2s3d4f5g6h7j8k9l0z1x2c3v', '1982-09-23', 'ADULTO', 'PROFESSOR', 1),
+('Beatriz Lima', 'beatriz.lima@email.com', '$2y$10$3vB2nM1k9L8j7H6g5f4d3s2a1p0o9i8u7y6t5r4e3w2q1z0x9c8v7b', '2011-07-15', 'ADOLESCENTE', 'ESTUDANTE', 1),
+('Daniel Oliveira', 'daniel.oli@email.com', '$2y$10$5tG7bN4m2V1c0x9z8l7k6j5h4g3f2d1s0a9p8o7i6u5y4t3r2e1w0q', '1995-11-30', 'ADULTO', 'ESTUDANTE', 3),
+('Elena Rocha', 'elena.rocha@email.com', '$2y$10$1qA2z3W4s5X6c7D8f9V0gHjKlPoIuYtReWqAsDfGhJkLzXcVbNm', '2016-02-18', 'INFANTIL', 'ESTUDANTE', 4),
+('Felipe Santos', 'felipe.santos@email.com', '$2y$10$9p0O9i8U7y6T5r4E3w2Q1a0S9d8F7g6H5j4K3l2Z1x0C9v8B7n6M5', '1998-06-05', 'ADULTO', 'ESTUDANTE', 6),
+('Gabriela Costa', 'gabriela.prof@escola.com', '$2y$10$4bN5m6L7k8J9h0G1f2D3s4A5p6O7i8U9y0T1r2E3w4Q5a6S7d8F9g', '1985-12-09', 'ADULTO', 'PROFESSOR', 3),
+('Hugo Almeida', 'hugo.almeida@email.com', '$2y$10$7z8x9c0v1b2n3m4L5k6J7h8G9f0D1s2A3p4O5i6U7y8T9r0E1w2Q3', '2010-03-27', 'ADOLESCENTE', 'ESTUDANTE', 2),
+('Isabela Martins', 'isabela.martins@email.com', '$2y$10$2w3e4r5t6y7u8i9o0p1a2s3d4f5g6h7j8k9l0z1x2c3v4b5n6m7k8', '1992-08-14', 'ADULTO', 'ESTUDANTE', 5),
+('João Pereira', 'joao.pereira@email.com', '$2y$10$6m5n4b3v2c1x0z9l8k7j6h5g4f3d2s1a0p9o8i7u6y5t4r3e2w1q0', '1990-10-02', 'ADULTO', 'ESTUDANTE', NULL);
+
+-- 4. ASSINATURA_VIP
+INSERT INTO assinatura_vip (fk_usuario, tipo_plano, status, cota_semanal_traducoes, traducoes_usadas_semana, data_expiracao) VALUES
+(3, 'ESCOLAR', 'ATIVA', 500, 120, CURRENT_TIMESTAMP + INTERVAL '180 days'),
+(4, 'ANUAL', 'ATIVA', 1000, 340, CURRENT_TIMESTAMP + INTERVAL '300 days'),
+(5, 'ESCOLAR', 'ATIVA', 300, 45, CURRENT_TIMESTAMP + INTERVAL '180 days'),
+(6, 'MENSAL', 'ATIVA', 250, 190, CURRENT_TIMESTAMP + INTERVAL '20 days'),
+(8, 'ESCOLAR', 'ATIVA', 500, 88, CURRENT_TIMESTAMP + INTERVAL '180 days'),
+(9, 'SEMESTRAL', 'ATIVA', 600, 210, CURRENT_TIMESTAMP + INTERVAL '120 days'),
+(10, 'MENSAL', 'EXPIRADA', 250, 250, CURRENT_TIMESTAMP - INTERVAL '5 days'),
+(2, 'ANUAL', 'ATIVA', 2000, 410, CURRENT_TIMESTAMP + INTERVAL '350 days'),
+(7, 'ANUAL', 'ATIVA', 2000, 315, CURRENT_TIMESTAMP + INTERVAL '350 days'),
+(1, 'ANUAL', 'ATIVA', 5000, 50, CURRENT_TIMESTAMP + INTERVAL '365 days');
+
+-- 5. PERFIL_ESTUDANTE
+INSERT INTO perfil_estudante (fk_usuario, idioma_nativo, idioma_estudo, estilo_vocabulario, modulos_concluidos_acumulados, nivel_fluencia_atual) VALUES
+(3, 'pt-BR', 'en-US', 'INFORMAL', 12, 'B1'),
+(4, 'pt-BR', 'en-US', 'ACADEMICO', 28, 'C1'),
+(5, 'pt-BR', 'en-US', 'INFORMAL', 5, 'A1'),
+(6, 'pt-BR', 'en-US', 'NEGOCIOS', 19, 'B2'),
+(8, 'pt-BR', 'es-ES', 'INFORMAL', 8, 'A2'),
+(9, 'pt-BR', 'fr-FR', 'VIAGEM', 10, 'A2'),
+(10, 'pt-BR', 'de-DE', 'FORMAL', 4, 'A1'),
+(2, 'pt-BR', 'en-US', 'ACADEMICO', 45, 'C2'),
+(7, 'en-US', 'pt-BR', 'FORMAL', 38, 'C1'),
+(1, 'pt-BR', 'es-ES', 'NEGOCIOS', 22, 'B2');
+
+-- 6. SALA_CHAT
+INSERT INTO sala_chat (fk_usuario_1, fk_usuario_2, autorizado_por_responsavel) VALUES
+(3, 8, TRUE),
+(4, 6, TRUE),
+(5, 3, TRUE),
+(4, 7, TRUE),
+(6, 9, TRUE),
+(8, 2, TRUE),
+(9, 10, TRUE),
+(3, 2, TRUE),
+(5, 7, TRUE),
+(6, 10, FALSE);
+
+-- 7. MENSAGEM_CHAT
+INSERT INTO mensagem_chat (fk_sala_chat, fk_usuario, texto_original, texto_traduzido, idioma_origem, idioma_destino, contem_conteudo_inapropriado) VALUES
+(1, 3, 'Olá, como você está hoje?', 'Hello, how are you today?', 'pt-BR', 'en-US', FALSE),
+(1, 8, 'Estou ótimo, praticando meu vocabulário!', 'I am great, practicing my vocabulary!', 'pt-BR', 'en-US', FALSE),
+(2, 4, 'Precisamos preparar a apresentação de negócios.', 'We need to prepare the business presentation.', 'pt-BR', 'en-US', FALSE),
+(2, 6, 'Concordo, vamos revisar os termos financeiros.', 'I agree, let us review the financial terms.', 'pt-BR', 'en-US', FALSE),
+(3, 5, 'Qual é o seu animal favorito?', 'What is your favorite animal?', 'pt-BR', 'en-US', FALSE),
+(4, 7, 'How was your English homework yesterday?', 'Como foi sua lição de casa de inglês ontem?', 'en-US', 'pt-BR', FALSE),
+(5, 9, 'Bonjour! Où est la bibliothèque?', 'Bom dia! Onde fica a biblioteca?', 'fr-FR', 'pt-BR', FALSE),
+(6, 2, 'Excelente progresso na pronúncia esta semana.', 'Excellent progress in pronunciation this week.', 'pt-BR', 'en-US', FALSE),
+(7, 10, 'Guten Morgen, wie geht es Ihnen?', 'Bom dia, como vai você?', 'de-DE', 'pt-BR', FALSE),
+(8, 3, 'Obrigado pela ajuda na atividade do módulo 4.', 'Thank you for the help on module 4 activity.', 'pt-BR', 'en-US', FALSE);
+
+-- 8. AVALIACAO_NIVEL
+INSERT INTO avaliacao_nivel (fk_usuario, pontuacao_obtida, nivel_resultante, eh_reavaliacao_obrigatoria) VALUES
+(3, 78.50, 'B1', FALSE),
+(4, 92.00, 'C1', FALSE),
+(5, 65.00, 'A1', FALSE),
+(6, 84.50, 'B2', FALSE),
+(8, 71.00, 'A2', FALSE),
+(9, 74.20, 'A2', FALSE),
+(10, 48.00, 'A1', TRUE),
+(3, 81.00, 'B1', FALSE),
+(6, 88.00, 'B2', FALSE),
+(4, 95.50, 'C2', FALSE);
+
+-- 9. PROGRESSO_APRENDIZADO
+INSERT INTO progresso_aprendizado (fk_usuario, modulo_id, minutos_praticados, licoes_concluidas, data_registro) VALUES
+(3, 12, 45, 3, CURRENT_DATE),
+(4, 28, 60, 4, CURRENT_DATE),
+(5, 5, 25, 2, CURRENT_DATE),
+(6, 19, 50, 3, CURRENT_DATE),
+(8, 8, 35, 2, CURRENT_DATE),
+(9, 10, 40, 3, CURRENT_DATE),
+(10, 4, 20, 1, CURRENT_DATE),
+(3, 13, 30, 2, CURRENT_DATE - INTERVAL '1 day'),
+(4, 29, 55, 4, CURRENT_DATE - INTERVAL '1 day'),
+(6, 20, 45, 3, CURRENT_DATE - INTERVAL '1 day');
+
+-- 10. RECOMENDACAO_VOCABULARIO
+INSERT INTO recomendacao_vocabulario (fk_usuario, palavra_expressao, traducao, frequencia_uso, sugerida_por_nlp) VALUES
+(3, 'Nevertheless', 'No entanto / Todavia', 14, TRUE),
+(4, 'Furthermore', 'Além disso', 22, TRUE),
+(5, 'Butterfly', 'Borboleta', 8, FALSE),
+(6, 'Stakeholder', 'Parte interessada', 31, TRUE),
+(8, 'Sin embargo', 'Porém / Contudo', 12, TRUE),
+(9, 'S''il vous plaît', 'Por favor', 19, FALSE),
+(10, 'Entschuldigung', 'Com licença / Desculpe', 9, TRUE),
+(3, 'Looking forward to', 'Ansioso por / Aguardando', 17, TRUE),
+(6, 'Benchmarking', 'Análise comparativa de mercado', 25, TRUE),
+(4, 'Albeit', 'Embora / Ainda que', 11, TRUE);
+
+-- 11. REPORTE_FALHA_TRADUCAO
+INSERT INTO reporte_falha_traducao (fk_usuario, texto_original, traducao_incorreta, correcao_sugerida) VALUES
+(3, 'Break a leg!', 'Quebre uma perna!', 'Boa sorte!'),
+(4, 'It is raining cats and dogs.', 'Está chovendo gatos e cachorros.', 'Está chovendo muito forte.'),
+(6, 'Let us touch base tomorrow.', 'Vamos tocar a base amanhã.', 'Vamos conversar / alinhar amanhã.'),
+(8, 'Tengo mucha vergüenza.', 'Tenho muita vergonha (no sentido de culpa).', 'Estou com muita vergonha / timidez.'),
+(9, 'Je suis plein.', 'Eu estou cheio (grávido).', 'J''ai bien mangé / Estou satisfeito.'),
+(10, 'Ich bin kalt.', 'Eu sou frio (pessoa fria).', 'Mir ist kalt (Estou com frio).'),
+(3, 'Piece of cake.', 'Pedaço de bolo.', 'Moleza / Muito fácil.'),
+(4, 'Once in a blue moon.', 'Uma vez na lua azul.', 'Raramente / Quase nunca.'),
+(6, 'Cut corners.', 'Cortar cantos.', 'Economizar recursos reduzindo a qualidade.'),
+(8, 'No pasa nada.', 'Não passa nada.', 'Sem problemas / Não foi nada.');
+
+
+-- ==========================================
+-- 12. CONSULTAS DE VALIDAÇÃO (TESTE RÁPIDO)
+-- ==========================================
+
+-- 1. Testar tabela escola
+SELECT * FROM escola;
+
+-- 2. Testar tabela turma
+SELECT * FROM turma;
+
+-- 3. Testar tabela usuario
+SELECT * FROM usuario;
+
+-- 4. Testar tabela assinatura_vip
+SELECT * FROM assinatura_vip;
+
+-- 5. Testar tabela perfil_estudante
+SELECT * FROM perfil_estudante;
+
+-- 6. Testar tabela sala_chat
+SELECT * FROM sala_chat;
+
+-- 7. Testar tabela mensagem_chat
+SELECT * FROM mensagem_chat;
+
+-- 8. Testar tabela avaliacao_nivel
+SELECT * FROM avaliacao_nivel;
+
+-- 9. Testar tabela progresso_aprendizado
+SELECT * FROM progresso_aprendizado;
+
+-- 10. Testar tabela recomendacao_vocabulario
+SELECT * FROM recomendacao_vocabulario;
+
+-- 11. Testar tabela reporte_falha_traducao
+SELECT * FROM reporte_falha_traducao;
+Exibindo 8_script_multi_linguas.sql…
