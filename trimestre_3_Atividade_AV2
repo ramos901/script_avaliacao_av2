@@ -381,3 +381,23 @@ SELECT * FROM recomendacao_vocabulario;
 -- 11. Testar tabela reporte_falha_traducao
 SELECT * FROM reporte_falha_traducao;
 Exibindo 8_script_multi_linguas.sql…
+
+select
+
+from
+    turma  alias(tur)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
