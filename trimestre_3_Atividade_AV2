@@ -349,7 +349,8 @@ inner join
 
 select
     c.nome AS nome_cliente,
-    p.nome AS nome_produto
+    p.nome AS nome_produto,
+    com.name AS valor_total
 from
     cliente c
 INNER join
@@ -358,6 +359,10 @@ on c.id_cliente = car.fk_cliente
 inner join
     produto p
 on p.id_produto = car.fk_produto
+inner join
+    compra com
+on com.id_cliente = c.fk_cliente
+    
 
 
 
@@ -369,5 +374,6 @@ limit 100;
 where
 
 ORDER BY
+
 
 
