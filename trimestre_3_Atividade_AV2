@@ -1,198 +1,152 @@
-8_script_multi_linguas.sql
-100%
+
 -- ==========================================
 -- 0. REMOÇÃO DE TABELAS EXISTENTES (CASO NECESSÁRIO)
 -- ==========================================
-DROP TABLE IF EXISTS reporte_falha_traducao CASCADE;
-DROP TABLE IF EXISTS recomendacao_vocabulario CASCADE;
-DROP TABLE IF EXISTS progresso_aprendizado CASCADE;
-DROP TABLE IF EXISTS avaliacao_nivel CASCADE;
-DROP TABLE IF EXISTS mensagem_chat CASCADE;
-DROP TABLE IF EXISTS sala_chat CASCADE;
-DROP TABLE IF EXISTS perfil_estudante CASCADE;
-DROP TABLE IF EXISTS assinatura_vip CASCADE;
-DROP TABLE IF EXISTS usuario CASCADE;
-DROP TABLE IF EXISTS turma CASCADE;
-DROP TABLE IF EXISTS escola CASCADE;
-
--- Remoção dos ENUMs caso já existam
-DROP TYPE IF EXISTS estilo_vocabulario_enum;
-DROP TYPE IF EXISTS status_assinatura_enum;
-DROP TYPE IF EXISTS tipo_plano_enum;
-DROP TYPE IF EXISTS tipo_perfil_user;
-DROP TYPE IF EXISTS faixa_etaria_enum;
+DROP TABLE IF EXISTS pagamento CASCADE;
+DROP TABLE IF EXISTS compra_produto CASCADE;
+DROP TABLE IF EXISTS compra CASCADE;
+DROP TABLE IF EXISTS carrinho CASCADE;
+DROP TABLE IF EXISTS estoque CASCADE;
+DROP TABLE IF EXISTS produto CASCADE;
+DROP TABLE IF EXISTS endereco CASCADE;
+DROP TABLE IF EXISTS fornecedor CASCADE;
+DROP TABLE IF EXISTS categoria CASCADE;
+DROP TABLE IF EXISTS cliente CASCADE;
 
 -- ==========================================
--- CRIAÇÃO DOS TIPOS ENUM
+-- 1. TABELA: cliente
 -- ==========================================
-CREATE TYPE faixa_etaria_enum AS ENUM ('INFANTIL', 'ADOLESCENTE', 'ADULTO');
-CREATE TYPE tipo_perfil_user AS ENUM ('ESTUDANTE', 'PROFESSOR', 'ADMIN');
-CREATE TYPE tipo_plano_enum AS ENUM ('MENSAL', 'SEMESTRAL', 'ANUAL', 'ESCOLAR');
-CREATE TYPE status_assinatura_enum AS ENUM ('ATIVA', 'EXPIRADA', 'CANCELADA', 'PENDENTE');
-CREATE TYPE estilo_vocabulario_enum AS ENUM ('FORMAL', 'INFORMAL', 'ACADEMICO', 'VIAGEM', 'NEGOCIOS');
+CREATE TABLE cliente (
+    id_cliente SERIAL PRIMARY KEY,
+    nome VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    cpf VARCHAR(14) NOT NULL,
+    telefone VARCHAR(15),
 
--- ==========================================
--- 1. TABELA: escola
--- ==========================================
-CREATE TABLE escola (
-    id_escola SERIAL PRIMARY KEY,
-    nome_instituicao VARCHAR(150) NOT NULL,
-    cnpj VARCHAR(18),
-    email_contato VARCHAR(100) NOT NULL,
-    data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT uq_escola_cnpj UNIQUE (cnpj)
+    CONSTRAINT uq_cliente_email UNIQUE (email),
+    CONSTRAINT uq_cliente_cpf UNIQUE (cpf)
 );
 
 -- ==========================================
--- 2. TABELA: turma
+-- 2. TABELA: categoria
 -- ==========================================
-CREATE TABLE turma (
-    id_turma SERIAL PRIMARY KEY,
-    fk_escola INT NOT NULL,
-    nome_turma VARCHAR(100) NOT NULL,
-    ano_letivo INT NOT NULL,
-
-    CONSTRAINT fk_turma_escola FOREIGN KEY (fk_escola) REFERENCES escola(id_escola) ON DELETE CASCADE
-);
-
--- ==========================================
--- 3. TABELA: usuario
--- ==========================================
-CREATE TABLE usuario (
-    id_usuario SERIAL PRIMARY KEY,
+CREATE TABLE categoria (
+    id_categoria SERIAL PRIMARY KEY,
     nome VARCHAR(100) NOT NULL,
-    email VARCHAR(100) NOT NULL,
-    senha_hash VARCHAR(255) NOT NULL,
-    data_nascimento DATE NOT NULL,
-    faixa_etaria faixa_etaria_enum NOT NULL,
-    tipo_perfil tipo_perfil_user NOT NULL,
-    fk_turma INT,
-    data_cadastro TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-
-    CONSTRAINT uq_usuario_email UNIQUE (email),
-    CONSTRAINT fk_usuario_turma FOREIGN KEY (fk_turma) REFERENCES turma(id_turma) ON DELETE SET NULL
+    descricao TEXT
 );
 
 -- ==========================================
--- 4. TABELA: assinatura_vip
+-- 3. TABELA: fornecedor
 -- ==========================================
-CREATE TABLE assinatura_vip (
-    id_assinatura_vip SERIAL PRIMARY KEY,
-    fk_usuario INT NOT NULL,
-    tipo_plano tipo_plano_enum NOT NULL,
-    status status_assinatura_enum NOT NULL,
-    cota_semanal_traducoes INT,
-    traducoes_usadas_semana INT,
-    data_inicio TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    data_expiracao TIMESTAMP,
+CREATE TABLE fornecedor (
+    id_fornecedor SERIAL PRIMARY KEY,
+    nome VARCHAR(255) NOT NULL,
+    cnpj VARCHAR(18) NOT NULL,
+    contato VARCHAR(255),
 
-    CONSTRAINT fk_assinatura_vip_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+    CONSTRAINT uq_fornecedor_cnpj UNIQUE (cnpj)
 );
 
 -- ==========================================
--- 5. TABELA: perfil_estudante
+-- 4. TABELA: endereco
 -- ==========================================
-CREATE TABLE perfil_estudante (
-    id_perfil_estudante SERIAL PRIMARY KEY,
-    fk_usuario INT NOT NULL,
-    idioma_nativo VARCHAR(10) NOT NULL,
-    idioma_estudo VARCHAR(10) NOT NULL,
-    estilo_vocabulario estilo_vocabulario_enum,
-    modulos_concluidos_acumulados INT,
-    nivel_fluencia_atual VARCHAR(20),
+CREATE TABLE endereco (
+    id_endereco SERIAL PRIMARY KEY,
+    logradouro VARCHAR(255) NOT NULL,
+    numero VARCHAR(20) NOT NULL,
+    cidade VARCHAR(100) NOT NULL,
+    estado VARCHAR(2) NOT NULL,
+    cep VARCHAR(9) NOT NULL,
+    fk_cliente INT NOT NULL,
 
-    CONSTRAINT uq_perfil_estudante_usuario UNIQUE (fk_usuario),
-    CONSTRAINT fk_perfil_estudante_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+    CONSTRAINT fk_endereco_cliente FOREIGN KEY (fk_cliente) REFERENCES cliente(id_cliente) ON DELETE CASCADE
 );
 
 -- ==========================================
--- 6. TABELA: sala_chat
+-- 5. TABELA: produto
 -- ==========================================
-CREATE TABLE sala_chat (
-    id_sala_chat SERIAL PRIMARY KEY,
-    fk_usuario_1 INT NOT NULL,
-    fk_usuario_2 INT NOT NULL,
-    autorizado_por_responsavel BOOLEAN DEFAULT FALSE,
-    data_criacao TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+CREATE TABLE produto (
+    id_produto SERIAL PRIMARY KEY,
+    nome VARCHAR(255) NOT NULL,
+    marca VARCHAR(255) NOT NULL,
+    especificacoes_tecnicas TEXT,
+    preco DECIMAL(10,2) NOT NULL,
+    nota_avaliacao DECIMAL(3,2),
+    fk_categoria INT NOT NULL,
+    fk_fornecedor INT NOT NULL,
 
-    CONSTRAINT fk_sala_chat_usuario_1 FOREIGN KEY (fk_usuario_1) REFERENCES usuario(id_usuario) ON DELETE CASCADE,
-    CONSTRAINT fk_sala_chat_usuario_2 FOREIGN KEY (fk_usuario_2) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+    CONSTRAINT fk_produto_categoria FOREIGN KEY (fk_categoria) REFERENCES categoria(id_categoria) ON DELETE CASCADE,
+    CONSTRAINT fk_produto_fornecedor FOREIGN KEY (fk_fornecedor) REFERENCES fornecedor(id_fornecedor) ON DELETE CASCADE
 );
 
 -- ==========================================
--- 7. TABELA: mensagem_chat
+-- 6. TABELA: estoque
 -- ==========================================
-CREATE TABLE mensagem_chat (
-    id_mensagem_chat SERIAL PRIMARY KEY,
-    fk_sala_chat INT NOT NULL,
-    fk_usuario INT NOT NULL,
-    texto_original TEXT NOT NULL,
-    texto_traduzido TEXT,
-    idioma_origem VARCHAR(10) NOT NULL,
-    idioma_destino VARCHAR(10) NOT NULL,
-    contem_conteudo_inapropriado BOOLEAN DEFAULT FALSE,
-    data_envio TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+CREATE TABLE estoque (
+    id_estoque SERIAL PRIMARY KEY,
+    quantidade INT,
+    localizacao_armazenar VARCHAR(100),
+    fk_produto INT NOT NULL,
 
-    CONSTRAINT fk_mensagem_chat_sala_chat FOREIGN KEY (fk_sala_chat) REFERENCES sala_chat(id_sala_chat) ON DELETE CASCADE,
-    CONSTRAINT fk_mensagem_chat_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+    CONSTRAINT fk_estoque_produto FOREIGN KEY (fk_produto) REFERENCES produto(id_produto) ON DELETE CASCADE
 );
 
 -- ==========================================
--- 8. TABELA: avaliacao_nivel
+-- 7. TABELA: carrinho
 -- ==========================================
-CREATE TABLE avaliacao_nivel (
-    id_avaliacao_nivel SERIAL PRIMARY KEY,
-    fk_usuario INT NOT NULL,
-    pontuacao_obtida DECIMAL(5,2) NOT NULL,
-    nivel_resultante VARCHAR(20) NOT NULL,
-    eh_reavaliacao_obrigatoria BOOLEAN DEFAULT FALSE,
-    data_realizacao TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+CREATE TABLE carrinho (
+    id_carrinho SERIAL PRIMARY KEY,
+    quantidade INT NOT NULL,
+    preco_unitario DECIMAL(10,2) NOT NULL,
+    fk_cliente INT NOT NULL,
+    fk_produto INT NOT NULL,
 
-    CONSTRAINT fk_avaliacao_nivel_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+    CONSTRAINT fk_carrinho_cliente FOREIGN KEY (fk_cliente) REFERENCES cliente(id_cliente) ON DELETE CASCADE,
+    CONSTRAINT fk_carrinho_produto FOREIGN KEY (fk_produto) REFERENCES produto(id_produto) ON DELETE CASCADE
 );
 
 -- ==========================================
--- 9. TABELA: progresso_aprendizado
+-- 8. TABELA: compra
 -- ==========================================
-CREATE TABLE progresso_aprendizado (
-    id_progresso_aprendizado SERIAL PRIMARY KEY,
-    fk_usuario INT NOT NULL,
-    modulo_id INT NOT NULL,
-    minutos_praticados INT NOT NULL,
-    licoes_concluidas INT NOT NULL,
-    data_registro DATE NOT NULL,
+CREATE TABLE compra (
+    id_compra SERIAL PRIMARY KEY,
+    data_compra TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    valor_total DECIMAL(10,2) NOT NULL,
+    status VARCHAR(50),
+    fk_cliente INT NOT NULL,
+    fk_endereco INT NOT NULL,
 
-    CONSTRAINT fk_progresso_aprendizado_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+    CONSTRAINT fk_compra_cliente FOREIGN KEY (fk_cliente) REFERENCES cliente(id_cliente) ON DELETE CASCADE,
+    CONSTRAINT fk_compra_endereco FOREIGN KEY (fk_endereco) REFERENCES endereco(id_endereco) ON DELETE CASCADE
 );
 
 -- ==========================================
--- 10. TABELA: recomendacao_vocabulario
+-- 9. TABELA: compra_produto
 -- ==========================================
-CREATE TABLE recomendacao_vocabulario (
-    id_recomendacao_vocabulario SERIAL PRIMARY KEY,
-    fk_usuario INT NOT NULL,
-    palavra_expressao VARCHAR(100) NOT NULL,
-    traducao VARCHAR(100) NOT NULL,
-    frequencia_uso INT,
-    sugerida_por_nlp BOOLEAN DEFAULT FALSE,
-    data_ultima_ocorrencia TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+CREATE TABLE compra_produto (
+    id_compra_produto SERIAL PRIMARY KEY,
+    quantidade INT NOT NULL,
+    valor_unitario DECIMAL(10,2) NOT NULL,
+    fk_compra INT NOT NULL,
+    fk_produto INT NOT NULL,
 
-    CONSTRAINT fk_recomendacao_vocabulario_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+    CONSTRAINT fk_compra_produto_compra FOREIGN KEY (fk_compra) REFERENCES compra(id_compra) ON DELETE CASCADE,
+    CONSTRAINT fk_compra_produto_produto FOREIGN KEY (fk_produto) REFERENCES produto(id_produto) ON DELETE CASCADE
 );
 
 -- ==========================================
--- 11. TABELA: reporte_falha_traducao
+-- 10. TABELA: pagamento
 -- ==========================================
-CREATE TABLE reporte_falha_traducao (
-    id_reporte_falha_traducao SERIAL PRIMARY KEY,
-    fk_usuario INT NOT NULL,
-    texto_original TEXT NOT NULL,
-    traducao_incorreta TEXT NOT NULL,
-    correcao_sugerida TEXT,
-    data_reporte TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+CREATE TABLE pagamento (
+    id_pagamento SERIAL PRIMARY KEY,
+    forma_pagamento VARCHAR(50) NOT NULL,
+    taxa_entrega DECIMAL(10,2),
+    valor_pago DECIMAL(10,2) NOT NULL,
+    status_pagamento VARCHAR(50),
+    fk_compra INT NOT NULL,
 
-    CONSTRAINT fk_reporte_falha_traducao_usuario FOREIGN KEY (fk_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+    CONSTRAINT fk_pagamento_compra FOREIGN KEY (fk_compra) REFERENCES compra(id_compra) ON DELETE CASCADE
 );
 
 
@@ -200,204 +154,167 @@ CREATE TABLE reporte_falha_traducao (
 -- SCRIPT DE INSERÇÃO DIDÁTICA (DADOS REALISTAS)
 -- ==========================================
 
--- 1. ESCOLA
-INSERT INTO escola (nome_instituicao, cnpj, email_contato) VALUES
-('Colégio Bilíngue Horizonte', '11.222.333/0001-01', 'contato@colegiohorizonte.edu.br'),
-('Instituto de Idiomas Global', '22.333.444/0001-02', 'secretaria@globalidiomas.com.br'),
-('Escola Internacional São Paulo', '33.444.555/0001-03', 'admin@eisp.edu.br'),
-('Centro Educacional Nova Era', '44.555.666/0001-04', 'contato@novaera.edu.br'),
-('Academia Poliglota Curitiba', '55.666.777/0001-05', 'atendimento@poliglotacwb.com.br'),
-('Colégio Santa Clara', '66.777.888/0001-06', 'coordenacao@santaclara.edu.br'),
-('Escola Técnica Futuro', '77.888.999/0001-07', 'idiomas@etfuturo.edu.br'),
-('Instituto Cultural Atlântico', '88.999.000/0001-08', 'contato@icatlantico.org.br'),
-('Colégio Dom Bosco Sul', '99.000.111/0001-09', 'secretaria@domboscosul.edu.br'),
-('Liceu Franco-Brasileiro', '10.123.456/0001-10', 'contato@liceufb.edu.br');
+-- 1. CLIENTE
+INSERT INTO cliente (nome, email, cpf, telefone) VALUES
+('Ana Paula Souza', 'ana.souza@email.com', '111.222.333-01', '(41) 99111-1001'),
+('Carlos Eduardo Silva', 'carlos.silva@email.com', '222.333.444-02', '(41) 99222-2002'),
+('Beatriz Lima Ferreira', 'beatriz.lima@email.com', '333.444.555-03', '(11) 99333-3003'),
+('Daniel Oliveira Costa', 'daniel.costa@email.com', '444.555.666-04', '(21) 99444-4004'),
+('Elena Rocha Martins', 'elena.rocha@email.com', '555.666.777-05', '(31) 99555-5005'),
+('Felipe Santos Almeida', 'felipe.santos@email.com', '666.777.888-06', '(51) 99666-6006'),
+('Gabriela Mendes Pereira', 'gabriela.mendes@email.com', '777.888.999-07', '(48) 99777-7007'),
+('Hugo Alves Nogueira', 'hugo.alves@email.com', '888.999.000-08', '(71) 99888-8008'),
+('Isabela Ribeiro Gomes', 'isabela.ribeiro@email.com', '999.000.111-09', '(61) 99999-9009'),
+('João Pedro Castro', 'joao.castro@email.com', '000.111.222-10', '(81) 99000-0010');
 
--- 2. TURMA
-INSERT INTO turma (fk_escola, nome_turma, ano_letivo) VALUES
-(1, 'Inglês Intermediário A', 2026),
-(1, 'Espanhol Básico B', 2026),
-(2, 'Conversação Avançada English', 2026),
-(3, '9º Ano Bilíngue - Turma A', 2026),
-(4, 'Francês Iniciante Noturno', 2026),
-(5, 'Inglês para Negócios', 2026),
-(6, 'Alemão Básico I', 2026),
-(7, 'Inglês Técnico TI', 2026),
-(8, 'Italiano Cultural', 2026),
-(10, 'Francês Avançado C1', 2026);
+-- 2. CATEGORIA
+INSERT INTO categoria (nome, descricao) VALUES
+('Processadores', 'Unidades centrais de processamento (CPU) para desktops e workstations.'),
+('Placas de Vídeo', 'Unidades de processamento gráfico (GPU) dedicadas para jogos e renderização.'),
+('Memória RAM', 'Módulos de memória volátil DDR4 e DDR5 de alta frequência.'),
+('Armazenamento SSD', 'Unidades de estado sólido NVMe M.2 e SATA de alta velocidade.'),
+('Placas-Mãe', 'Placas de circuito principal compatíveis com plataformas Intel e AMD.'),
+('Fontes de Alimentação', 'Fontes ATX e SFX com certificação 80 Plus para sistemas de alto desempenho.'),
+('Gabinetes', 'Estruturas mid-tower e full-tower com fluxo de ar otimizado.'),
+('Refrigeração', 'Air coolers, water coolers AIO e ventoinhas PWM de alta pressão estática.'),
+('Periféricos', 'Teclados mecânicos, mouses gamer, headsets e webcams.'),
+('Monitores', 'Telas IPS, VA e OLED com altas taxas de atualização.');
 
--- 3. USUARIO
-INSERT INTO usuario (nome, email, senha_hash, data_nascimento, faixa_etaria, tipo_perfil, fk_turma) VALUES
-('Ana Souza', 'ana.admin@multilinguas.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '1988-04-12', 'ADULTO', 'ADMIN', NULL),
-('Prof. Carlos Silva', 'carlos.prof@escola.com', '$2y$10$8kR5vN2m1L0p9Q3w5e6r7u8i9o0p1a2s3d4f5g6h7j8k9l0z1x2c3v', '1982-09-23', 'ADULTO', 'PROFESSOR', 1),
-('Beatriz Lima', 'beatriz.lima@email.com', '$2y$10$3vB2nM1k9L8j7H6g5f4d3s2a1p0o9i8u7y6t5r4e3w2q1z0x9c8v7b', '2011-07-15', 'ADOLESCENTE', 'ESTUDANTE', 1),
-('Daniel Oliveira', 'daniel.oli@email.com', '$2y$10$5tG7bN4m2V1c0x9z8l7k6j5h4g3f2d1s0a9p8o7i6u5y4t3r2e1w0q', '1995-11-30', 'ADULTO', 'ESTUDANTE', 3),
-('Elena Rocha', 'elena.rocha@email.com', '$2y$10$1qA2z3W4s5X6c7D8f9V0gHjKlPoIuYtReWqAsDfGhJkLzXcVbNm', '2016-02-18', 'INFANTIL', 'ESTUDANTE', 4),
-('Felipe Santos', 'felipe.santos@email.com', '$2y$10$9p0O9i8U7y6T5r4E3w2Q1a0S9d8F7g6H5j4K3l2Z1x0C9v8B7n6M5', '1998-06-05', 'ADULTO', 'ESTUDANTE', 6),
-('Gabriela Costa', 'gabriela.prof@escola.com', '$2y$10$4bN5m6L7k8J9h0G1f2D3s4A5p6O7i8U9y0T1r2E3w4Q5a6S7d8F9g', '1985-12-09', 'ADULTO', 'PROFESSOR', 3),
-('Hugo Almeida', 'hugo.almeida@email.com', '$2y$10$7z8x9c0v1b2n3m4L5k6J7h8G9f0D1s2A3p4O5i6U7y8T9r0E1w2Q3', '2010-03-27', 'ADOLESCENTE', 'ESTUDANTE', 2),
-('Isabela Martins', 'isabela.martins@email.com', '$2y$10$2w3e4r5t6y7u8i9o0p1a2s3d4f5g6h7j8k9l0z1x2c3v4b5n6m7k8', '1992-08-14', 'ADULTO', 'ESTUDANTE', 5),
-('João Pereira', 'joao.pereira@email.com', '$2y$10$6m5n4b3v2c1x0z9l8k7j6h5g4f3d2s1a0p9o8i7u6y5t4r3e2w1q0', '1990-10-02', 'ADULTO', 'ESTUDANTE', NULL);
+-- 3. FORNECEDOR
+INSERT INTO fornecedor (nome, cnpj, contato) VALUES
+('TechDistribuidora Brasil Ltda', '12.345.678/0001-01', 'comercial@techdistribuidora.com.br'),
+('MegaHardware Importadora S.A.', '23.456.789/0001-02', 'vendas@megahardware.com.br'),
+('Silicon Components Atacado', '34.567.890/0001-03', 'contato@siliconcomponents.com.br'),
+('NextGen Suprimentos TI', '45.678.901/0001-04', 'pedidos@nextgenti.com.br'),
+('Alpha Informática Distribuição', '56.789.012/0001-05', 'atendimento@alphainfo.com.br'),
+('GlobalParts Eletrônicos', '67.890.123/0001-06', 'suporte@globalparts.com.br'),
+('PrimeTech Logística e Comércio', '78.901.234/0001-07', 'comercial@primetech.com.br'),
+('InfoSul Atacadista de Hardware', '89.012.345/0001-08', 'vendas@infosul.com.br'),
+('CyberStore Suprimentos Digitais', '90.123.456/0001-09', 'contato@cyberstore.com.br'),
+('Vector Hardware Nacional', '01.234.567/0001-10', 'parcerias@vectorhardware.com.br');
 
--- 4. ASSINATURA_VIP
-INSERT INTO assinatura_vip (fk_usuario, tipo_plano, status, cota_semanal_traducoes, traducoes_usadas_semana, data_expiracao) VALUES
-(3, 'ESCOLAR', 'ATIVA', 500, 120, CURRENT_TIMESTAMP + INTERVAL '180 days'),
-(4, 'ANUAL', 'ATIVA', 1000, 340, CURRENT_TIMESTAMP + INTERVAL '300 days'),
-(5, 'ESCOLAR', 'ATIVA', 300, 45, CURRENT_TIMESTAMP + INTERVAL '180 days'),
-(6, 'MENSAL', 'ATIVA', 250, 190, CURRENT_TIMESTAMP + INTERVAL '20 days'),
-(8, 'ESCOLAR', 'ATIVA', 500, 88, CURRENT_TIMESTAMP + INTERVAL '180 days'),
-(9, 'SEMESTRAL', 'ATIVA', 600, 210, CURRENT_TIMESTAMP + INTERVAL '120 days'),
-(10, 'MENSAL', 'EXPIRADA', 250, 250, CURRENT_TIMESTAMP - INTERVAL '5 days'),
-(2, 'ANUAL', 'ATIVA', 2000, 410, CURRENT_TIMESTAMP + INTERVAL '350 days'),
-(7, 'ANUAL', 'ATIVA', 2000, 315, CURRENT_TIMESTAMP + INTERVAL '350 days'),
-(1, 'ANUAL', 'ATIVA', 5000, 50, CURRENT_TIMESTAMP + INTERVAL '365 days');
+-- 4. ENDERECO
+INSERT INTO endereco (logradouro, numero, cidade, estado, cep, fk_cliente) VALUES
+('Rua XV de Novembro', '1200', 'Curitiba', 'PR', '80010-000', 1),
+('Avenida República Argentina', '2450', 'Curitiba', 'PR', '80620-010', 2),
+('Avenida Paulista', '1578', 'São Paulo', 'SP', '01310-100', 3),
+('Avenida Atlântica', '3100', 'Rio de Janeiro', 'RJ', '22070-001', 4),
+('Avenida Afonso Pena', '950', 'Belo Horizonte', 'MG', '30130-001', 5),
+('Rua dos Andradas', '1420', 'Porto Alegre', 'RS', '90020-008', 6),
+('Avenida Beira Mar Norte', '2800', 'Florianópolis', 'SC', '88015-200', 7),
+('Avenida Sete de Setembro', '510', 'Salvador', 'BA', '40060-001', 8),
+('Setor Comercial Sul Quadra 4', '120', 'Brasília', 'DF', '70304-000', 9),
+('Avenida Boa Viagem', '4500', 'Recife', 'PE', '51021-000', 10);
 
--- 5. PERFIL_ESTUDANTE
-INSERT INTO perfil_estudante (fk_usuario, idioma_nativo, idioma_estudo, estilo_vocabulario, modulos_concluidos_acumulados, nivel_fluencia_atual) VALUES
-(3, 'pt-BR', 'en-US', 'INFORMAL', 12, 'B1'),
-(4, 'pt-BR', 'en-US', 'ACADEMICO', 28, 'C1'),
-(5, 'pt-BR', 'en-US', 'INFORMAL', 5, 'A1'),
-(6, 'pt-BR', 'en-US', 'NEGOCIOS', 19, 'B2'),
-(8, 'pt-BR', 'es-ES', 'INFORMAL', 8, 'A2'),
-(9, 'pt-BR', 'fr-FR', 'VIAGEM', 10, 'A2'),
-(10, 'pt-BR', 'de-DE', 'FORMAL', 4, 'A1'),
-(2, 'pt-BR', 'en-US', 'ACADEMICO', 45, 'C2'),
-(7, 'en-US', 'pt-BR', 'FORMAL', 38, 'C1'),
-(1, 'pt-BR', 'es-ES', 'NEGOCIOS', 22, 'B2');
+-- 5. PRODUTO
+INSERT INTO produto (nome, marca, especificacoes_tecnicas, preco, nota_avaliacao, fk_categoria, fk_fornecedor) VALUES
+('Processador Ryzen 7 7800X3D', 'AMD', '8 Núcleos, 16 Threads, Clock Boost 5.0GHz, Cache 104MB, Socket AM5', 2699.90, 4.95, 1, 1),
+('Placa de Vídeo RTX 4070 Super 12GB', 'NVIDIA / Asus', '12GB GDDR6X, 192-bit, Ray Tracing, DLSS 3.5, Dual Fan', 4199.90, 4.90, 2, 2),
+('Memória RAM Fury Beast 32GB (2x16GB)', 'Kingston', 'DDR5 6000MHz, CL36, Dissipador em Alumínio Preto', 899.90, 4.85, 3, 3),
+('SSD NVMe 990 Pro 1TB', 'Samsung', 'M.2 2280 PCIe 4.0 x4, Leitura 7450MB/s, Gravação 6900MB/s', 749.90, 4.92, 4, 4),
+('Placa-Mãe B650M Gaming Plus WiFi', 'MSI', 'Micro-ATX, Socket AM5, DDR5 até 7200MHz, Wi-Fi 6E e Bluetooth 5.3', 1199.90, 4.80, 5, 1),
+('Fonte RM850e 850W Full Modular', 'Corsair', 'Certificação 80 Plus Gold, ATX 3.0, PCIe 5.0, Cabos Modulares', 849.90, 4.88, 6, 5),
+('Gabinete Mid Tower 4000D Airflow', 'Corsair', 'Painel Frontal Mesh, Vidro Temperado, Suporte Radiador 360mm', 579.90, 4.87, 7, 5),
+('Water Cooler MasterLiquid 360L Core', 'Cooler Master', 'Radiador 360mm, 3 Ventoinhas ARGB 120mm, Bomba Câmara Dupla', 649.90, 4.75, 8, 6),
+('Teclado Mecânico G Pro X TKL', 'Logitech', 'Switch Tactile GX Brown, Sem Fio Lightspeed, Layout ABNT2', 999.90, 4.82, 9, 7),
+('Monitor Gamer UltraGear 27 QHD', 'LG', '27 Polegadas, Painel IPS 2560x1440, 180Hz, 1ms GtG, FreeSync/G-Sync', 1899.90, 4.91, 10, 8);
 
--- 6. SALA_CHAT
-INSERT INTO sala_chat (fk_usuario_1, fk_usuario_2, autorizado_por_responsavel) VALUES
-(3, 8, TRUE),
-(4, 6, TRUE),
-(5, 3, TRUE),
-(4, 7, TRUE),
-(6, 9, TRUE),
-(8, 2, TRUE),
-(9, 10, TRUE),
-(3, 2, TRUE),
-(5, 7, TRUE),
-(6, 10, FALSE);
+-- 6. ESTOQUE
+INSERT INTO estoque (quantidade, localizacao_armazenar, fk_produto) VALUES
+(25, 'Corredor A - Prateleira 01', 1),
+(14, 'Corredor A - Prateleira 02', 2),
+(40, 'Corredor B - Prateleira 01', 3),
+(55, 'Corredor B - Prateleira 03', 4),
+(18, 'Corredor A - Prateleira 04', 5),
+(22, 'Corredor C - Prateleira 01', 6),
+(12, 'Setor Volumosos - Box 05', 7),
+(19, 'Corredor C - Prateleira 02', 8),
+(30, 'Corredor D - Prateleira 01', 9),
+(10, 'Setor Volumosos - Box 02', 10);
 
--- 7. MENSAGEM_CHAT
-INSERT INTO mensagem_chat (fk_sala_chat, fk_usuario, texto_original, texto_traduzido, idioma_origem, idioma_destino, contem_conteudo_inapropriado) VALUES
-(1, 3, 'Olá, como você está hoje?', 'Hello, how are you today?', 'pt-BR', 'en-US', FALSE),
-(1, 8, 'Estou ótimo, praticando meu vocabulário!', 'I am great, practicing my vocabulary!', 'pt-BR', 'en-US', FALSE),
-(2, 4, 'Precisamos preparar a apresentação de negócios.', 'We need to prepare the business presentation.', 'pt-BR', 'en-US', FALSE),
-(2, 6, 'Concordo, vamos revisar os termos financeiros.', 'I agree, let us review the financial terms.', 'pt-BR', 'en-US', FALSE),
-(3, 5, 'Qual é o seu animal favorito?', 'What is your favorite animal?', 'pt-BR', 'en-US', FALSE),
-(4, 7, 'How was your English homework yesterday?', 'Como foi sua lição de casa de inglês ontem?', 'en-US', 'pt-BR', FALSE),
-(5, 9, 'Bonjour! Où est la bibliothèque?', 'Bom dia! Onde fica a biblioteca?', 'fr-FR', 'pt-BR', FALSE),
-(6, 2, 'Excelente progresso na pronúncia esta semana.', 'Excellent progress in pronunciation this week.', 'pt-BR', 'en-US', FALSE),
-(7, 10, 'Guten Morgen, wie geht es Ihnen?', 'Bom dia, como vai você?', 'de-DE', 'pt-BR', FALSE),
-(8, 3, 'Obrigado pela ajuda na atividade do módulo 4.', 'Thank you for the help on module 4 activity.', 'pt-BR', 'en-US', FALSE);
+-- 7. CARRINHO
+INSERT INTO carrinho (quantidade, preco_unitario, fk_cliente, fk_produto) VALUES
+(1, 2699.90, 1, 1),
+(1, 1199.90, 1, 5),
+(1, 4199.90, 2, 2),
+(2, 899.90, 3, 3),
+(1, 749.90, 4, 4),
+(1, 849.90, 5, 6),
+(1, 579.90, 6, 7),
+(1, 649.90, 7, 8),
+(1, 999.90, 8, 9),
+(1, 1899.90, 9, 10);
 
--- 8. AVALIACAO_NIVEL
-INSERT INTO avaliacao_nivel (fk_usuario, pontuacao_obtida, nivel_resultante, eh_reavaliacao_obrigatoria) VALUES
-(3, 78.50, 'B1', FALSE),
-(4, 92.00, 'C1', FALSE),
-(5, 65.00, 'A1', FALSE),
-(6, 84.50, 'B2', FALSE),
-(8, 71.00, 'A2', FALSE),
-(9, 74.20, 'A2', FALSE),
-(10, 48.00, 'A1', TRUE),
-(3, 81.00, 'B1', FALSE),
-(6, 88.00, 'B2', FALSE),
-(4, 95.50, 'C2', FALSE);
+-- 8. COMPRA
+INSERT INTO compra (valor_total, status, fk_cliente, fk_endereco) VALUES
+(3899.80, 'ENTREGUE', 1, 1),
+(4229.90, 'ENVIADO', 2, 2),
+(1824.80, 'PAGO', 3, 3),
+(769.90, 'ENTREGUE', 4, 4),
+(874.90, 'PENDENTE', 5, 5),
+(614.90, 'ENTREGUE', 6, 6),
+(674.90, 'PAGO', 7, 7),
+(1019.90, 'CANCELADO', 8, 8),
+(1939.90, 'ENTREGUE', 9, 9),
+(3449.80, 'ENVIADO', 10, 10);
 
--- 9. PROGRESSO_APRENDIZADO
-INSERT INTO progresso_aprendizado (fk_usuario, modulo_id, minutos_praticados, licoes_concluidas, data_registro) VALUES
-(3, 12, 45, 3, CURRENT_DATE),
-(4, 28, 60, 4, CURRENT_DATE),
-(5, 5, 25, 2, CURRENT_DATE),
-(6, 19, 50, 3, CURRENT_DATE),
-(8, 8, 35, 2, CURRENT_DATE),
-(9, 10, 40, 3, CURRENT_DATE),
-(10, 4, 20, 1, CURRENT_DATE),
-(3, 13, 30, 2, CURRENT_DATE - INTERVAL '1 day'),
-(4, 29, 55, 4, CURRENT_DATE - INTERVAL '1 day'),
-(6, 20, 45, 3, CURRENT_DATE - INTERVAL '1 day');
+-- 9. COMPRA_PRODUTO
+INSERT INTO compra_produto (quantidade, valor_unitario, fk_compra, fk_produto) VALUES
+(1, 2699.90, 1, 1),
+(1, 1199.90, 1, 5),
+(1, 4199.90, 2, 2),
+(2, 899.90, 3, 3),
+(1, 749.90, 4, 4),
+(1, 849.90, 5, 6),
+(1, 579.90, 6, 7),
+(1, 649.90, 7, 8),
+(1, 999.90, 8, 9),
+(1, 1899.90, 9, 10);
 
--- 10. RECOMENDACAO_VOCABULARIO
-INSERT INTO recomendacao_vocabulario (fk_usuario, palavra_expressao, traducao, frequencia_uso, sugerida_por_nlp) VALUES
-(3, 'Nevertheless', 'No entanto / Todavia', 14, TRUE),
-(4, 'Furthermore', 'Além disso', 22, TRUE),
-(5, 'Butterfly', 'Borboleta', 8, FALSE),
-(6, 'Stakeholder', 'Parte interessada', 31, TRUE),
-(8, 'Sin embargo', 'Porém / Contudo', 12, TRUE),
-(9, 'S''il vous plaît', 'Por favor', 19, FALSE),
-(10, 'Entschuldigung', 'Com licença / Desculpe', 9, TRUE),
-(3, 'Looking forward to', 'Ansioso por / Aguardando', 17, TRUE),
-(6, 'Benchmarking', 'Análise comparativa de mercado', 25, TRUE),
-(4, 'Albeit', 'Embora / Ainda que', 11, TRUE);
-
--- 11. REPORTE_FALHA_TRADUCAO
-INSERT INTO reporte_falha_traducao (fk_usuario, texto_original, traducao_incorreta, correcao_sugerida) VALUES
-(3, 'Break a leg!', 'Quebre uma perna!', 'Boa sorte!'),
-(4, 'It is raining cats and dogs.', 'Está chovendo gatos e cachorros.', 'Está chovendo muito forte.'),
-(6, 'Let us touch base tomorrow.', 'Vamos tocar a base amanhã.', 'Vamos conversar / alinhar amanhã.'),
-(8, 'Tengo mucha vergüenza.', 'Tenho muita vergonha (no sentido de culpa).', 'Estou com muita vergonha / timidez.'),
-(9, 'Je suis plein.', 'Eu estou cheio (grávido).', 'J''ai bien mangé / Estou satisfeito.'),
-(10, 'Ich bin kalt.', 'Eu sou frio (pessoa fria).', 'Mir ist kalt (Estou com frio).'),
-(3, 'Piece of cake.', 'Pedaço de bolo.', 'Moleza / Muito fácil.'),
-(4, 'Once in a blue moon.', 'Uma vez na lua azul.', 'Raramente / Quase nunca.'),
-(6, 'Cut corners.', 'Cortar cantos.', 'Economizar recursos reduzindo a qualidade.'),
-(8, 'No pasa nada.', 'Não passa nada.', 'Sem problemas / Não foi nada.');
+-- 10. PAGAMENTO
+INSERT INTO pagamento (forma_pagamento, taxa_entrega, valor_pago, status_pagamento, fk_compra) VALUES
+('PIX', 0.00, 3899.80, 'APROVADO', 1),
+('Cartão de Crédito', 30.00, 4229.90, 'APROVADO', 2),
+('Cartão de Crédito', 25.00, 1824.80, 'APROVADO', 3),
+('PIX', 20.00, 769.90, 'APROVADO', 4),
+('Boleto Bancário', 25.00, 874.90, 'AGUARDANDO', 5),
+('Cartão de Débito', 35.00, 614.90, 'APROVADO', 6),
+('PIX', 25.00, 674.90, 'APROVADO', 7),
+('Cartão de Crédito', 20.00, 1019.90, 'ESTORNADO', 8),
+('Cartão de Crédito', 40.00, 1939.90, 'APROVADO', 9),
+('PIX', 0.00, 3449.80, 'APROVADO', 10);
 
 
 -- ==========================================
--- 12. CONSULTAS DE VALIDAÇÃO (TESTE RÁPIDO)
+-- 11. CONSULTAS DE VALIDAÇÃO (TESTE RÁPIDO)
 -- ==========================================
 
--- 1. Testar tabela escola
-SELECT * FROM escola;
+-- 1. Testar tabela cliente
+SELECT * FROM cliente;
 
--- 2. Testar tabela turma
-SELECT * FROM turma;
+-- 2. Testar tabela categoria
+SELECT * FROM categoria;
 
--- 3. Testar tabela usuario
-SELECT * FROM usuario;
+-- 3. Testar tabela fornecedor
+SELECT * FROM fornecedor;
 
--- 4. Testar tabela assinatura_vip
-SELECT * FROM assinatura_vip;
+-- 4. Testar tabela endereco
+SELECT * FROM endereco;
 
--- 5. Testar tabela perfil_estudante
-SELECT * FROM perfil_estudante;
+-- 5. Testar tabela produto
+SELECT * FROM produto;
 
--- 6. Testar tabela sala_chat
-SELECT * FROM sala_chat;
+-- 6. Testar tabela estoque
+SELECT * FROM estoque;
 
--- 7. Testar tabela mensagem_chat
-SELECT * FROM mensagem_chat;
+-- 7. Testar tabela carrinho
+SELECT * FROM carrinho;
 
--- 8. Testar tabela avaliacao_nivel
-SELECT * FROM avaliacao_nivel;
+-- 8. Testar tabela compra
+SELECT * FROM compra;
 
--- 9. Testar tabela progresso_aprendizado
-SELECT * FROM progresso_aprendizado;
+-- 9. Testar tabela compra_produto
+SELECT * FROM compra_produto;
 
--- 10. Testar tabela recomendacao_vocabulario
-SELECT * FROM recomendacao_vocabulario;
-
--- 11. Testar tabela reporte_falha_traducao
-SELECT * FROM reporte_falha_traducao;
-Exibindo 8_script_multi_linguas.sql…
-
-select
-
-from
-    turma  alias(tur)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+-- 10. Testar tabela pagamento
+SELECT * FROM pagamento;
