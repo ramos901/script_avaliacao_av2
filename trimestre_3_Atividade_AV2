@@ -321,59 +321,21 @@ SELECT * FROM pagamento;
 
 
 
-select
-    c.nome AS nome_cliente
-from
-    cliente c
-inner join
-    produto p
-  on c.id_cliente = p. 
-
-
-
-
-
-
-
-
-inner join 
-    carrinho car on car.fk_cliente = c.id_cliente
-inner join
-
-    carrinho car on car.fk_produto = p.id_produto
-
-
-
-
-
 
 select
-    c.nome AS nome_cliente,
-    p.nome AS nome_produto,
-    com.name AS valor_total
+   p.nome AS nome_produro ,
+   c.nome AS nome_categoria,
+   f.nome AS nome_fornecedor
 from
-    cliente c
-INNER join
-    carrinho car
-on c.id_cliente = car.fk_cliente
+   produto p
 inner join
-    produto p
-on p.id_produto = car.fk_produto
+   categoria c
+on p.fk_categoria = c.id_categoria
 inner join
-    compra com
-on com.id_cliente = c.fk_cliente
-    
+   fornecedor f
+  on  p.fk_fornecedor = f.id_fornecedor
 
-
-
-
+where f.nome = 'Alpha Informática Distribuição' or f.nome = 'TechDistribuidora Brasil Ltda'
+order by f.nome
 
 limit 100;
-
-
-where
-
-ORDER BY
-
-
-
